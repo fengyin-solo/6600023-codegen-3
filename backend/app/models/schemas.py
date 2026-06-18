@@ -68,3 +68,40 @@ class ECGAnalysisResponse(BaseModel):
     hrv: HRVMetrics = Field(..., description="HRV analysis results")
     arrhythmia_events: List[ArrhythmiaEvent] = Field(default_factory=list, description="Detected arrhythmia events")
     rhythm_diagnosis: str = Field(..., description="Overall rhythm diagnosis")
+
+
+class ECGRecord(BaseModel):
+    id: str = Field(..., description="Unique record ID")
+    created_at: float = Field(..., description="Creation timestamp (Unix epoch)")
+    lead_name: LeadName = Field(..., description="ECG lead name")
+    heart_rate: float = Field(..., description="Heart rate in BPM")
+    rhythm_diagnosis: str = Field(..., description="Rhythm diagnosis summary")
+    diagnosis_category: str = Field(..., description="Diagnosis category for filtering")
+    lead: ECGLead = Field(..., description="Full ECG lead data")
+    hrv: HRVMetrics = Field(..., description="HRV analysis results")
+    arrhythmia_events: List[ArrhythmiaEvent] = Field(default_factory=list, description="Detected arrhythmia events")
+    note: Optional[str] = Field(default=None, description="Optional note for the record")
+
+
+class ECGRecordSummary(BaseModel):
+    id: str = Field(..., description="Unique record ID")
+    created_at: float = Field(..., description="Creation timestamp (Unix epoch)")
+    lead_name: LeadName = Field(..., description="ECG lead name")
+    heart_rate: float = Field(..., description="Heart rate in BPM")
+    rhythm_diagnosis: str = Field(..., description="Rhythm diagnosis summary")
+    diagnosis_category: str = Field(..., description="Diagnosis category for filtering")
+    note: Optional[str] = Field(default=None, description="Optional note for the record")
+
+
+class SaveRecordRequest(BaseModel):
+    analysis: ECGAnalysisResponse = Field(..., description="ECG analysis result to save")
+    note: Optional[str] = Field(default=None, description="Optional note for the record")
+
+
+class RecordListResponse(BaseModel):
+    total: int = Field(..., description="Total number of records")
+    records: List[ECGRecordSummary] = Field(default_factory=list, description="List of record summaries")
+
+
+class UpdateRecordNoteRequest(BaseModel):
+    note: Optional[str] = Field(default=None, description="Updated note for the record")

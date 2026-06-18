@@ -13,6 +13,32 @@
         <p class="text-xs text-gray-500 mt-1">心电实时监测与心律失常检测</p>
       </div>
 
+      <!-- Navigation Tabs -->
+      <div class="mb-6 bg-gray-800/50 rounded-lg p-1 flex">
+        <button
+          @click="currentView = 'monitor'"
+          :class="[
+            'flex-1 py-2 px-3 rounded-md text-sm font-medium transition-all',
+            currentView === 'monitor'
+              ? 'bg-emerald-600 text-white'
+              : 'text-gray-400 hover:text-white hover:bg-gray-700/50',
+          ]"
+        >
+          实时监测
+        </button>
+        <button
+          @click="currentView = 'records'"
+          :class="[
+            'flex-1 py-2 px-3 rounded-md text-sm font-medium transition-all',
+            currentView === 'records'
+              ? 'bg-emerald-600 text-white'
+              : 'text-gray-400 hover:text-white hover:bg-gray-700/50',
+          ]"
+        >
+          记录管理
+        </button>
+      </div>
+
       <!-- Lead Selector -->
       <div class="mb-5">
         <h3 class="text-sm font-semibold text-gray-300 mb-2">导联选择</h3>
@@ -116,123 +142,144 @@
     </aside>
 
     <!-- Main Content -->
-    <main class="flex-1 overflow-y-auto p-5 space-y-4">
-      <!-- Status Bar -->
-      <div class="flex items-center justify-between bg-gray-900/60 rounded-lg px-4 py-2.5 border border-gray-800">
-        <div class="flex items-center gap-3">
-          <div
-            :class="[
-              'w-2.5 h-2.5 rounded-full',
-              store.isMonitoring ? 'bg-emerald-400 animate-pulse' : 'bg-gray-600',
-            ]"
-          />
-          <span class="text-sm text-gray-300">
-            {{ store.isMonitoring ? '实时监测中' : '待机状态' }}
-          </span>
-          <span class="text-xs text-gray-500">|</span>
-          <span class="text-sm text-gray-400">
-            导联: <span class="text-emerald-400 font-medium">{{ store.selectedLead }}</span>
-          </span>
-        </div>
-        <div class="text-sm text-gray-400">
-          诊断: <span class="text-cyan-300">{{ store.rhythmDiagnosis || '等待分析...' }}</span>
-        </div>
-      </div>
-
-      <!-- Loading Indicator -->
-      <div v-if="store.isLoading" class="flex items-center justify-center py-8">
-        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-500" />
-        <span class="ml-3 text-gray-400">正在分析心电信号...</span>
-      </div>
-
-      <!-- ECG Waveform -->
-      <ECGWaveform
-        v-if="store.ecgData"
-        :samples="store.ecgData.samples"
-        :r-peaks="store.ecgData.rPeaks"
-        :lead-name="store.ecgData.leadName"
-        :sampling-rate="store.ecgData.samplingRate"
-        :duration="store.ecgData.duration"
-        :scroll-offset="store.scrollOffset"
-      />
-      <div v-else class="bg-gray-900/40 rounded-lg border border-gray-800 p-8 text-center">
-        <p class="text-gray-500 text-lg">点击"开始监测"或"单次分析"生成心电信号</p>
-      </div>
-
-      <!-- Bottom Section: HRV + Arrhythmia -->
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <!-- HRV Analysis -->
-        <HRVAnalysis :hrv-data="store.hrvData" />
-
-        <!-- Arrhythmia Alerts -->
-        <div class="arrhythmia-panel bg-gray-900/60 rounded-lg border border-gray-800 p-4">
-          <h3 class="text-lg font-semibold text-red-400 mb-3">心律失常检测</h3>
-          <div v-if="store.arrhythmiaEvents.length === 0" class="text-gray-500 text-sm py-4 text-center">
-            尚未检测到心律失常事件
-          </div>
-          <div v-else class="space-y-2">
+    <main class="flex-1 overflow-hidden">
+      <!-- Monitor View -->
+      <div v-show="currentView === 'monitor'" class="h-full overflow-y-auto p-5 space-y-4">
+        <!-- Status Bar -->
+        <div class="flex items-center justify-between bg-gray-900/60 rounded-lg px-4 py-2.5 border border-gray-800">
+          <div class="flex items-center gap-3">
             <div
-              v-for="(event, idx) in store.arrhythmiaEvents"
-              :key="idx"
               :class="[
-                'p-3 rounded-lg border text-sm',
-                event.eventType === 'normal'
-                  ? 'bg-emerald-900/20 border-emerald-700/30 text-emerald-300'
-                  : event.eventType === 'tachycardia'
-                  ? 'bg-red-900/20 border-red-700/30 text-red-300'
-                  : event.eventType === 'bradycardia'
-                  ? 'bg-yellow-900/20 border-yellow-700/30 text-yellow-300'
-                  : event.eventType === 'st_elevation'
-                  ? 'bg-orange-900/20 border-orange-700/30 text-orange-300'
-                  : 'bg-purple-900/20 border-purple-700/30 text-purple-300',
+                'w-2.5 h-2.5 rounded-full',
+                store.isMonitoring ? 'bg-emerald-400 animate-pulse' : 'bg-gray-600',
               ]"
-            >
-              <div class="flex items-center justify-between">
-                <span class="font-medium">{{ getEventLabel(event.eventType) }}</span>
-                <span class="text-xs opacity-70">
-                  置信度: {{ (event.confidence * 100).toFixed(0) }}%
-                </span>
-              </div>
-              <p class="mt-1 text-xs opacity-80">{{ event.description }}</p>
-              <p class="mt-1 text-xs opacity-50">
-                时间: {{ event.timestamp.toFixed(2) }}s
-              </p>
-            </div>
+            />
+            <span class="text-sm text-gray-300">
+              {{ store.isMonitoring ? '实时监测中' : '待机状态' }}
+            </span>
+            <span class="text-xs text-gray-500">|</span>
+            <span class="text-sm text-gray-400">
+              导联: <span class="text-emerald-400 font-medium">{{ store.selectedLead }}</span>
+            </span>
           </div>
+          <div class="text-sm text-gray-400">
+            诊断: <span class="text-cyan-300">{{ store.rhythmDiagnosis || '等待分析...' }}</span>
+          </div>
+        </div>
 
-          <!-- Rhythm Summary -->
-          <div v-if="store.hrvData" class="mt-4 pt-3 border-t border-gray-700/50">
-            <h4 class="text-xs font-semibold text-gray-400 mb-2">分析摘要</h4>
-            <div class="grid grid-cols-2 gap-2 text-xs">
-              <div class="text-gray-500">
-                R 峰值数: <span class="text-gray-300">{{ store.ecgData?.rPeaks.length ?? 0 }}</span>
+        <!-- Loading Indicator -->
+        <div v-if="store.isLoading" class="flex items-center justify-center py-8">
+          <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-500" />
+          <span class="ml-3 text-gray-400">正在分析心电信号...</span>
+        </div>
+
+        <!-- ECG Waveform -->
+        <ECGWaveform
+          v-if="store.ecgData"
+          :samples="store.ecgData.samples"
+          :r-peaks="store.ecgData.rPeaks"
+          :lead-name="store.ecgData.leadName"
+          :sampling-rate="store.ecgData.samplingRate"
+          :duration="store.ecgData.duration"
+          :scroll-offset="store.scrollOffset"
+        />
+        <div v-else class="bg-gray-900/40 rounded-lg border border-gray-800 p-8 text-center">
+          <p class="text-gray-500 text-lg">点击"开始监测"或"单次分析"生成心电信号</p>
+        </div>
+
+        <!-- Bottom Section: HRV + Arrhythmia -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <!-- HRV Analysis -->
+          <HRVAnalysis :hrv-data="store.hrvData" />
+
+          <!-- Arrhythmia Alerts -->
+          <div class="arrhythmia-panel bg-gray-900/60 rounded-lg border border-gray-800 p-4">
+            <h3 class="text-lg font-semibold text-red-400 mb-3">心律失常检测</h3>
+            <div v-if="store.arrhythmiaEvents.length === 0" class="text-gray-500 text-sm py-4 text-center">
+              尚未检测到心律失常事件
+            </div>
+            <div v-else class="space-y-2">
+              <div
+                v-for="(event, idx) in store.arrhythmiaEvents"
+                :key="idx"
+                :class="[
+                  'p-3 rounded-lg border text-sm',
+                  event.eventType === 'normal'
+                    ? 'bg-emerald-900/20 border-emerald-700/30 text-emerald-300'
+                    : event.eventType === 'tachycardia'
+                    ? 'bg-red-900/20 border-red-700/30 text-red-300'
+                    : event.eventType === 'bradycardia'
+                    ? 'bg-yellow-900/20 border-yellow-700/30 text-yellow-300'
+                    : event.eventType === 'st_elevation'
+                    ? 'bg-orange-900/20 border-orange-700/30 text-orange-300'
+                    : 'bg-purple-900/20 border-purple-700/30 text-purple-300',
+                ]"
+              >
+                <div class="flex items-center justify-between">
+                  <span class="font-medium">{{ getEventLabel(event.eventType) }}</span>
+                  <span class="text-xs opacity-70">
+                    置信度: {{ (event.confidence * 100).toFixed(0) }}%
+                  </span>
+                </div>
+                <p class="mt-1 text-xs opacity-80">{{ event.description }}</p>
+                <p class="mt-1 text-xs opacity-50">
+                  时间: {{ event.timestamp.toFixed(2) }}s
+                </p>
               </div>
-              <div class="text-gray-500">
-                平均 RR: <span class="text-gray-300">{{ avgRR }} ms</span>
-              </div>
-              <div class="text-gray-500">
-                采样点数: <span class="text-gray-300">{{ store.ecgData?.samples.length ?? 0 }}</span>
-              </div>
-              <div class="text-gray-500">
-                采样率: <span class="text-gray-300">{{ store.samplingRate }} Hz</span>
+            </div>
+
+            <!-- Rhythm Summary -->
+            <div v-if="store.hrvData" class="mt-4 pt-3 border-t border-gray-700/50">
+              <h4 class="text-xs font-semibold text-gray-400 mb-2">分析摘要</h4>
+              <div class="grid grid-cols-2 gap-2 text-xs">
+                <div class="text-gray-500">
+                  R 峰值数: <span class="text-gray-300">{{ store.ecgData?.rPeaks.length ?? 0 }}</span>
+                </div>
+                <div class="text-gray-500">
+                  平均 RR: <span class="text-gray-300">{{ avgRR }} ms</span>
+                </div>
+                <div class="text-gray-500">
+                  采样点数: <span class="text-gray-300">{{ store.ecgData?.samples.length ?? 0 }}</span>
+                </div>
+                <div class="text-gray-500">
+                  采样率: <span class="text-gray-300">{{ store.samplingRate }} Hz</span>
+                </div>
               </div>
             </div>
           </div>
         </div>
+      </div>
+
+      <!-- Records View -->
+      <div v-show="currentView === 'records'" class="h-full p-5">
+        <ECGRecordManager />
       </div>
     </main>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import { useECGStore } from './store/ecg';
+import { useRecordStore } from './store/record';
 import ECGWaveform from './components/ECGWaveform.vue';
 import HRVAnalysis from './components/HRVAnalysis.vue';
+import ECGRecordManager from './components/ECGRecordManager.vue';
 import { LEAD_NAMES } from './types';
 
 const store = useECGStore();
+const recordStore = useRecordStore();
 const leadNames = LEAD_NAMES;
+
+const currentView = ref<'monitor' | 'records'>('monitor');
+
+watch(() => store.useBackend, (newVal) => {
+  recordStore.setUseBackend(newVal);
+}, { immediate: true });
+
+watch(() => store.backendUrl, (newVal) => {
+  recordStore.setBackendUrl(newVal);
+}, { immediate: true });
 
 const avgRR = computed(() => {
   if (!store.hrvData || store.hrvData.nnIntervals.length === 0) return '--';
@@ -253,8 +300,8 @@ function getEventLabel(type: string): string {
 }
 
 onMounted(() => {
-  // Auto-start monitoring on mount
   store.analyzeECG();
+  recordStore.initialize();
 });
 
 onUnmounted(() => {
