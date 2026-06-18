@@ -114,7 +114,11 @@
       <!-- List Panel -->
       <div class="w-1/2 border-r border-gray-800 flex flex-col">
         <div class="flex-1 overflow-y-auto">
-          <div v-if="recordStore.filteredRecords.length === 0" class="flex items-center justify-center h-full py-8">
+          <div v-if="recordStore.isLoadingList" class="flex items-center justify-center h-full py-8">
+            <div class="animate-spin rounded-full h-6 w-6 border-b-2 border-emerald-500" />
+            <span class="ml-3 text-gray-400 text-sm">加载中...</span>
+          </div>
+          <div v-else-if="recordStore.filteredRecords.length === 0" class="flex items-center justify-center h-full py-8">
             <p class="text-gray-500 text-sm">暂无记录</p>
           </div>
           <div v-else class="divide-y divide-gray-800">
@@ -196,11 +200,14 @@
 
       <!-- Detail Panel -->
       <div class="w-1/2 flex flex-col overflow-hidden">
-        <div v-if="!recordStore.selectedRecord" class="flex items-center justify-center h-full">
+        <div v-if="!recordStore.selectedRecordId" class="flex items-center justify-center h-full">
           <p class="text-gray-500 text-sm">选择一条记录查看详情</p>
         </div>
-
-        <div v-else class="flex-1 overflow-y-auto p-4 space-y-4">
+        <div v-else-if="!recordStore.selectedRecord && isLoadingDetail" class="flex items-center justify-center h-full">
+          <div class="animate-spin rounded-full h-6 w-6 border-b-2 border-emerald-500" />
+          <span class="ml-3 text-gray-400 text-sm">加载详情...</span>
+        </div>
+        <div v-else-if="recordStore.selectedRecord" class="flex-1 overflow-y-auto p-4 space-y-4">
           <!-- Detail Header -->
           <div class="flex items-start justify-between">
             <div>
@@ -430,7 +437,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { ref, watch, onMounted } from 'vue';
 import { useRecordStore } from '../store/record';
 import { useECGStore } from '../store/ecg';
 import { LEAD_NAMES } from '../types';
@@ -444,13 +451,32 @@ const showNoteEditor = ref(false);
 const isSaving = ref(false);
 const isDeleting = ref(false);
 const isSavingNote = ref(false);
+const isLoadingDetail = ref(false);
 const saveNoteText = ref('');
 const noteText = ref('');
 
+onMounted(() => {
+  recordStore.initialize();
+});
+
 watch(() => recordStore.selectedRecordId, (newId) => {
-  if (newId && recordStore.selectedRecord) {
-    noteText.value = recordStore.selectedRecord.note || '';
+  if (newId) {
+    if (recordStore.useBackend) {
+      isLoadingDetail.value = true;
+      recordStore.loadRecordDetail(newId).finally(() => {
+        isLoadingDetail.value = false;
+      });
+    }
+    if (recordStore.selectedRecord) {
+      noteText.value = recordStore.selectedRecord.note || '';
+    }
     showNoteEditor.value = false;
+  }
+});
+
+watch(() => recordStore.selectedRecord, (record) => {
+  if (record) {
+    noteText.value = record.note || '';
   }
 });
 

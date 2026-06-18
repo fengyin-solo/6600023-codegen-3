@@ -21,14 +21,14 @@ from app.services.record_service import (
 router = APIRouter()
 
 
-@router.post("/records", response_model=ECGRecord)
+@router.post("", response_model=ECGRecord)
 async def create_record(request: SaveRecordRequest):
     """Save an ECG analysis result as a record."""
     record = save_record(request.analysis, request.note)
     return record
 
 
-@router.get("/records", response_model=RecordListResponse)
+@router.get("", response_model=RecordListResponse)
 async def get_records(
     lead_name: Optional[str] = Query(None, description="Filter by lead name"),
     diagnosis_category: Optional[str] = Query(None, description="Filter by diagnosis category"),
@@ -51,7 +51,7 @@ async def get_records(
     return result
 
 
-@router.get("/records/{record_id}", response_model=ECGRecord)
+@router.get("/{record_id}", response_model=ECGRecord)
 async def get_single_record(record_id: str):
     """Get a single ECG record by ID with full details."""
     record = get_record(record_id)
@@ -60,7 +60,7 @@ async def get_single_record(record_id: str):
     return record
 
 
-@router.delete("/records/{record_id}")
+@router.delete("/{record_id}")
 async def remove_record(record_id: str):
     """Delete an ECG record by ID."""
     success = delete_record(record_id)
@@ -69,7 +69,7 @@ async def remove_record(record_id: str):
     return {"message": "Record deleted successfully"}
 
 
-@router.patch("/records/{record_id}/note", response_model=ECGRecord)
+@router.patch("/{record_id}/note", response_model=ECGRecord)
 async def update_note(record_id: str, request: UpdateRecordNoteRequest):
     """Update the note of an ECG record."""
     record = update_record_note(record_id, request.note)
@@ -78,13 +78,13 @@ async def update_note(record_id: str, request: UpdateRecordNoteRequest):
     return record
 
 
-@router.get("/diagnosis-categories", response_model=list[str])
+@router.get("/categories/list", response_model=list[str])
 async def list_diagnosis_categories():
     """Get list of available diagnosis categories for filtering."""
     return get_diagnosis_categories()
 
 
-@router.delete("/records")
+@router.delete("")
 async def remove_all_records():
     """Clear all ECG records (for testing/reset)."""
     count = clear_all_records()

@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia';
-import { ref, computed } from 'vue';
+import { ref, computed, watch } from 'vue';
 import type {
   ECGRecord,
   ECGRecordSummary,
@@ -61,7 +61,10 @@ function saveRecordsToStorage(records: ECGRecord[]) {
 
 export const useRecordStore = defineStore('record', () => {
   const records = ref<ECGRecord[]>([]);
+  const recordSummaries = ref<ECGRecordSummary[]>([]);
+  const totalCount = ref<number>(0);
   const isLoading = ref<boolean>(false);
+  const isLoadingList = ref<boolean>(false);
   const selectedRecordId = ref<string | null>(null);
   const useBackend = ref<boolean>(false);
   const backendUrl = ref<string>('http://localhost:8000');
@@ -80,12 +83,49 @@ export const useRecordStore = defineStore('record', () => {
   function initialize() {
     if (!useBackend.value) {
       records.value = loadRecordsFromStorage();
+    } else {
+      loadRecords();
+    }
+  }
+
+  async function loadRecords() {
+    if (!useBackend.value) return;
+
+    isLoadingList.value = true;
+    try {
+      const params = new URLSearchParams();
+      if (filters.value.leadName) params.append('lead_name', filters.value.leadName);
+      if (filters.value.diagnosisCategory) params.append('diagnosis_category', filters.value.diagnosisCategory);
+      if (filters.value.minHeartRate !== undefined) params.append('min_heart_rate', String(filters.value.minHeartRate));
+      if (filters.value.maxHeartRate !== undefined) params.append('max_heart_rate', String(filters.value.maxHeartRate));
+      if (filters.value.search) params.append('search', filters.value.search);
+      params.append('skip', String(page.value * pageSize.value));
+      params.append('limit', String(pageSize.value));
+
+      const response = await fetch(`${backendUrl.value}/records?${params.toString()}`);
+      if (response.ok) {
+        const data = await response.json();
+        totalCount.value = data.total;
+        recordSummaries.value = data.records.map((r: any) => ({
+          id: r.id,
+          createdAt: r.created_at,
+          leadName: r.lead_name,
+          heartRate: r.heart_rate,
+          rhythmDiagnosis: r.rhythm_diagnosis,
+          diagnosisCategory: r.diagnosis_category as DiagnosisCategory,
+          note: r.note,
+        }));
+      }
+    } catch (error) {
+      console.error('Failed to load records from backend:', error);
+    } finally {
+      isLoadingList.value = false;
     }
   }
 
   const filteredRecords = computed<ECGRecordSummary[]>(() => {
     if (useBackend.value) {
-      return [];
+      return recordSummaries.value;
     }
 
     let result = [...records.value];
@@ -134,7 +174,7 @@ export const useRecordStore = defineStore('record', () => {
 
   const totalRecords = computed<number>(() => {
     if (useBackend.value) {
-      return 0;
+      return totalCount.value;
     }
 
     let result = [...records.value];
@@ -200,7 +240,7 @@ export const useRecordStore = defineStore('record', () => {
 
     if (useBackend.value) {
       try {
-        const response = await fetch(`${backendUrl.value}/records/records`, {
+        const response = await fetch(`${backendUrl.value}/records`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -270,6 +310,7 @@ export const useRecordStore = defineStore('record', () => {
         };
         records.value.push(record);
         isLoading.value = false;
+        await loadRecords();
         return record;
       } catch (error) {
         console.error('Backend save record error:', error);
@@ -300,7 +341,7 @@ export const useRecordStore = defineStore('record', () => {
   async function deleteRecord(recordId: string): Promise<boolean> {
     if (useBackend.value) {
       try {
-        const response = await fetch(`${backendUrl.value}/records/records/${recordId}`, {
+        const response = await fetch(`${backendUrl.value}/records/${recordId}`, {
           method: 'DELETE',
         });
         if (response.ok) {
@@ -308,6 +349,10 @@ export const useRecordStore = defineStore('record', () => {
           if (idx !== -1) {
             records.value.splice(idx, 1);
           }
+          if (selectedRecordId.value === recordId) {
+            selectedRecordId.value = null;
+          }
+          await loadRecords();
           return true;
         }
       } catch (error) {
@@ -331,7 +376,7 @@ export const useRecordStore = defineStore('record', () => {
   async function updateRecordNote(recordId: string, note: string | undefined): Promise<boolean> {
     if (useBackend.value) {
       try {
-        const response = await fetch(`${backendUrl.value}/records/records/${recordId}/note`, {
+        const response = await fetch(`${backendUrl.value}/records/${recordId}/note`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ note }),
@@ -341,6 +386,7 @@ export const useRecordStore = defineStore('record', () => {
           if (record) {
             record.note = note;
           }
+          await loadRecords();
           return true;
         }
       } catch (error) {
@@ -361,7 +407,7 @@ export const useRecordStore = defineStore('record', () => {
   async function loadRecordDetail(recordId: string): Promise<ECGRecord | null> {
     if (useBackend.value) {
       try {
-        const response = await fetch(`${backendUrl.value}/records/records/${recordId}`);
+        const response = await fetch(`${backendUrl.value}/records/${recordId}`);
         if (response.ok) {
           const data = await response.json();
           const record: ECGRecord = {
@@ -416,11 +462,17 @@ export const useRecordStore = defineStore('record', () => {
 
   function selectRecord(recordId: string | null) {
     selectedRecordId.value = recordId;
+    if (recordId && useBackend.value) {
+      loadRecordDetail(recordId);
+    }
   }
 
   function setFilter(key: keyof RecordFilterParams, value: any) {
     (filters.value as any)[key] = value;
     page.value = 0;
+    if (useBackend.value) {
+      loadRecords();
+    }
   }
 
   function resetFilters() {
@@ -432,18 +484,27 @@ export const useRecordStore = defineStore('record', () => {
       search: undefined,
     };
     page.value = 0;
+    if (useBackend.value) {
+      loadRecords();
+    }
   }
 
   function setPage(pageNum: number) {
     if (pageNum >= 0 && pageNum < totalPages.value) {
       page.value = pageNum;
+      if (useBackend.value) {
+        loadRecords();
+      }
     }
   }
 
   function setUseBackend(value: boolean) {
     useBackend.value = value;
-    if (!value) {
-      initialize();
+    if (value) {
+      page.value = 0;
+      loadRecords();
+    } else {
+      records.value = loadRecordsFromStorage();
     }
   }
 
@@ -465,7 +526,10 @@ export const useRecordStore = defineStore('record', () => {
 
   return {
     records,
+    recordSummaries,
+    totalCount,
     isLoading,
+    isLoadingList,
     selectedRecordId,
     selectedRecord,
     filters,
@@ -478,6 +542,7 @@ export const useRecordStore = defineStore('record', () => {
     totalPages,
     diagnosisCategories,
     initialize,
+    loadRecords,
     saveRecord,
     deleteRecord,
     updateRecordNote,
